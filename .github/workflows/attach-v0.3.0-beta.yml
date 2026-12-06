@@ -1,0 +1,25 @@
+name: Attach signed v0.3.0 beta APK
+on:
+  push:
+    branches: [publish-v0.3.0-beta]
+    paths: ['.github/workflows/attach-v0.3.0-beta.yml']
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify and attach the existing signed binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=SolSnazycat-Wholesale-v0.3.0-beta.apk
+          gh api "repos/$GH_REPO/git/blobs/7a283e828ffb68ebf844fb310b8ae4c20b5ff032" --jq '.content' | base64 --decode > "$apk"
+          printf '%s  %s\n' 'c16ded03a26546e901f782379d84fb5dc1ee0a43f1522ca6944e71f229821abf' "$apk" | sha256sum --check
+          test "$(gh release view v0.3.0-beta --json isPrerelease,isDraft --jq '.isPrerelease and (.isDraft | not)')" = true
+          gh release upload v0.3.0-beta "$apk"
+          gh release view v0.3.0-beta --json assets --jq '.assets[] | [.name,.state,.url] | @tsv'
